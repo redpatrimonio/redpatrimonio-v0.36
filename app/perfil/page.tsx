@@ -65,6 +65,15 @@ function IconMisReportes() {
     </svg>
   )
 }
+function IconMiMapa() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+      <line x1="8" y1="2" x2="8" y2="18" />
+      <line x1="16" y1="6" x2="16" y2="22" />
+    </svg>
+  )
+}
 function IconUser() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -506,7 +515,13 @@ export default function PerfilPage() {
               title="Mis reportes" desc="Ver reportes que he creado"
               onClick={() => router.push('/mis-reportes')}
             />
-
+  <PanelBtn
+              icon={<IconMiMapa />}
+              iconBg="rgba(143,181,164,0.12)" iconColor="var(--accent)"
+              title="Ver mis reportes en mapa" desc="Mapa personal con todos mis reportes"
+              onClick={() => router.push('/mis-reportes/mapa')}
+            />
+            
           </div>
         </div>
 
