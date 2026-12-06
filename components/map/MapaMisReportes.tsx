@@ -10,6 +10,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { iconoArqueologico, iconoArqueologicoPunteado } from '@/components/map/IconosCapas'
 
+const supabase = createClient()
+
 interface ReportePropio {
   id_reporte: string
   nombre_reporte: string
@@ -180,7 +182,6 @@ export function MapaMisReportes() {
     if (!user) return
 
     async function cargarMisReportes() {
-      const supabase = createClient()
       try {
         setLoading(true)
         const { data, error: err } = await supabase
@@ -191,9 +192,14 @@ export function MapaMisReportes() {
 
         if (err) throw err
 
-        const validos = (data || []).filter(
-          (r) => typeof r.latitud === 'number' && typeof r.longitud === 'number'
-        ) as ReportePropio[]
+        const validos: ReportePropio[] = (data || [])
+          .map((r) => ({
+            ...r,
+            latitud: Number(r.latitud),
+            longitud: Number(r.longitud),
+          }))
+          .filter((r) => Number.isFinite(r.latitud) && Number.isFinite(r.longitud))
+
         setReportes(validos)
 
         if (validos.length > 0) {
