@@ -2,13 +2,14 @@ import L from 'leaflet'
 
 // ─── Funciones base ────────────────────────────────────────────────────────────────────────────────────────
 
-function crearIconoCapa(svgInner: string, colorBorde: string): L.DivIcon {
+function crearIconoCapa(svgInner: string, colorBorde: string, punteado = false): L.DivIcon {
+  const dashAttr = punteado ? ' stroke-dasharray="4 3"' : ''
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
       <circle cx="18" cy="18" r="16"
         fill="rgba(80,80,80,0.3)"
         stroke="${colorBorde}"
-        stroke-width="2"/>
+        stroke-width="2"${dashAttr}/>
       ${svgInner}
     </svg>`
 
@@ -104,15 +105,16 @@ const bolsaSVG = `
 
 // ─── Exportaciones por nivel ──────────────────────────────────────────────────────
 
-export const iconoArqueologico      = crearIconoCapa(vasijaSVG,    VERDE_CENIZA)
-export const iconoLugarInteres      = crearIconoCapa(banderaSVG,   BLANCO)
-export const iconoMuseo             = crearIconoCapa(columnasSVG,  AZUL_CENIZA)
-export const iconoPatrimonioNatural = crearIconoCapa(montañaSVG,   BLANCO)
-export const iconoRastrosMemoria    = crearIconoCapa(arcoRuinaSVG, BLANCO)
-export const iconoTuristico         = crearIconoCapa(banderaSVG,   GRIS)
-export const iconoComercial         = crearIconoCapa(bolsaSVG,     GRIS)
-export const iconoComercialPremium  = crearIconoCapa(bolsaSVG,     GRIS)
-export const iconoBarRestaurant     = crearIconoCapa(cubiertosSVG, GRIS)
+export const iconoArqueologico         = crearIconoCapa(vasijaSVG,    VERDE_CENIZA)
+export const iconoArqueologicoPunteado = crearIconoCapa(vasijaSVG,    VERDE_CENIZA, true)
+export const iconoLugarInteres         = crearIconoCapa(banderaSVG,   BLANCO)
+export const iconoMuseo                = crearIconoCapa(columnasSVG,  AZUL_CENIZA)
+export const iconoPatrimonioNatural    = crearIconoCapa(montañaSVG,   BLANCO)
+export const iconoRastrosMemoria       = crearIconoCapa(arcoRuinaSVG, BLANCO)
+export const iconoTuristico            = crearIconoCapa(banderaSVG,   GRIS)
+export const iconoComercial            = crearIconoCapa(bolsaSVG,     GRIS)
+export const iconoComercialPremium     = crearIconoCapa(bolsaSVG,     GRIS)
+export const iconoBarRestaurant        = crearIconoCapa(cubiertosSVG, GRIS)
 
 export const areaB = crearIconoArea('#3b82f6')
 export const areaC = crearIconoArea('#374151')
