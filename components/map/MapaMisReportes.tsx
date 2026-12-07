@@ -22,7 +22,6 @@ interface ReportePropio {
   estado_validacion: string
   categoria_general: string | null
   tipologia_especifica: string[] | null
-  imagen_url: string | null
 }
 
 function getEstadoConfig(estado: string) {
@@ -186,7 +185,7 @@ export function MapaMisReportes() {
         setLoading(true)
         const { data, error: err } = await supabase
           .from('reportes_nuevos')
-          .select('id_reporte, nombre_reporte, latitud, longitud, region, comuna, estado_validacion, categoria_general, tipologia_especifica, imagen_url')
+          .select('id_reporte, nombre_reporte, latitud, longitud, region, comuna, estado_validacion, categoria_general, tipologia_especifica')
           .eq('id_usuario', user!.id)
           .order('timestamp_creado', { ascending: false })
 
@@ -383,7 +382,7 @@ export function MapaMisReportes() {
                 ? iconoArqueologico
                 : iconoArqueologicoPunteado
             const estado = getEstadoConfig(reporte.estado_validacion)
-            const fotoUrl = fotos[reporte.id_reporte] || reporte.imagen_url
+            const fotoUrl = fotos[reporte.id_reporte] || null
 
             return (
               <Marker
