@@ -41,6 +41,10 @@ export default function ReportarPage() {
     if (!authLoading && !user) router.push('/auth/login')
   }, [user, authLoading, router])
 
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [step])
+
   if (authLoading) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
