@@ -17,17 +17,25 @@
 import * as S from '@/lib/ui/stepStyles'
 
 export interface PasoInfo {
+  /** Nombre corto que se muestra en la barra y en el eyebrow */
   nombre: string
   opcional?: boolean
+  /** Título grande del paso (si se define, reemplaza al title que pasa el Step) */
+  titulo?: string
+  /** stepLabel que el Step usa hoy; sirve para confirmar que es el flujo de reporte */
+  etiquetaActual?: string
 }
 
-/** Pasos del flujo de reporte de hallazgos (5 pasos). */
+/**
+ * Pasos del flujo de reporte de hallazgos (5 pasos).
+ * Fuente única de los nombres y títulos del flujo.
+ */
 export const PASOS_REPORTE: readonly PasoInfo[] = [
-  { nombre: 'Ubicación' },
-  { nombre: 'Caracterización' },
-  { nombre: 'Condición y acceso' },
-  { nombre: 'Documentación', opcional: true },
-  { nombre: 'Fotos' },
+  { nombre: 'Ubicación', titulo: 'Registra el lugar', etiquetaActual: 'Ubicación' },
+  { nombre: 'Datos', titulo: 'Describe qué encontraste', etiquetaActual: 'Identificación' },
+  { nombre: 'Lugar', titulo: 'Estado actual del lugar', etiquetaActual: 'Condición y Acceso' },
+  { nombre: 'Fuentes', opcional: true, etiquetaActual: 'Documentación' },
+  { nombre: 'Fotos', etiquetaActual: 'Fotos y Videos' },
 ]
 
 interface StepWrapperProps {
@@ -61,6 +69,15 @@ export function StepWrapper({
 }: StepWrapperProps) {
   const nombres =
     stepNames ?? (totalSteps === PASOS_REPORTE.length ? PASOS_REPORTE : undefined)
+
+  // Solo el flujo de reporte reemplaza etiqueta y título: se verifica con el stepLabel original
+  const pasoReporte =
+    !stepNames && totalSteps === PASOS_REPORTE.length
+      ? PASOS_REPORTE[step - 1]
+      : undefined
+  const esFlujoReporte = !!pasoReporte && pasoReporte.etiquetaActual === stepLabel
+  const etiquetaFinal = esFlujoReporte ? pasoReporte!.nombre : stepLabel
+  const tituloFinal = esFlujoReporte && pasoReporte!.titulo ? pasoReporte!.titulo : title
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '24px 20px 80px' }}>
@@ -102,21 +119,30 @@ export function StepWrapper({
                     <span
                       style={{
                         display: 'block',
-                        fontSize: 9.5,
+                        fontSize: 8.5,
                         lineHeight: 1.25,
+                        letterSpacing: '0.03em',
+                        textTransform: 'uppercase',
                         fontWeight: activo ? 600 : 400,
                         color: activo
                           ? 'var(--accent)'
                           : hecho
                             ? 'var(--muted)'
                             : 'var(--faint)',
-                        wordBreak: 'break-word',
                       }}
                     >
                       {info?.nombre ?? ''}
                     </span>
                     {info?.opcional && (
-                      <span style={{ display: 'block', fontSize: 8.5, color: 'var(--faint)' }}>
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 7.5,
+                          letterSpacing: '0.03em',
+                          textTransform: 'uppercase',
+                          color: 'var(--faint)',
+                        }}
+                      >
                         opcional
                       </span>
                     )}
@@ -139,13 +165,13 @@ export function StepWrapper({
               color: 'var(--accent)',
               opacity: 0.8,
             }}>
-              Paso {step} de {totalSteps} — {stepLabel}
+              Paso {step} de {totalSteps} — {etiquetaFinal}
             </span>
           </div>
         </div>
 
         {/* Título */}
-        <h1 style={S.stepTitle}>{title}</h1>
+        <h1 style={S.stepTitle}>{tituloFinal}</h1>
 
         {/* Subtítulo */}
         {subtitle && (
