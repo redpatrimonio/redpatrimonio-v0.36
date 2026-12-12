@@ -56,8 +56,8 @@ export default function ReportarPage() {
   }
 
   function handleStepCaracterizacion(data: {
-    nombre: string; clasificacionCMN: string; categoria: string
-    tipologia: string[]; cultura?: string; periodo?: string
+    nombre: string; descripcionBreve: string; clasificacionCMN: string; categoria: string
+    tipologia: string[]; cultura?: string; periodo?: string; nivelproteccion?: string
   }) {
     setReporteData({ ...reporteData, ...data })
     setStep(3)
