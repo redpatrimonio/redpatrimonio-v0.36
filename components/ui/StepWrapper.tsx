@@ -5,7 +5,7 @@
  * Contenedor visual para cada paso de formulario.
  *
  * Incluye:
- *  - Barra de progreso (pasos completados vs total)
+ *  - Barra de progreso con el nombre de cada paso (completados vs total)
  *  - Eyebrow con número y nombre del paso
  *  - Título en Cormorant Garamond
  *  - Subtítulo en DM Sans
@@ -15,6 +15,20 @@
  */
 
 import * as S from '@/lib/ui/stepStyles'
+
+export interface PasoInfo {
+  nombre: string
+  opcional?: boolean
+}
+
+/** Pasos del flujo de reporte de hallazgos (5 pasos). */
+export const PASOS_REPORTE: readonly PasoInfo[] = [
+  { nombre: 'Ubicación' },
+  { nombre: 'Caracterización' },
+  { nombre: 'Condición y acceso' },
+  { nombre: 'Documentación', opcional: true },
+  { nombre: 'Fotos' },
+]
 
 interface StepWrapperProps {
   /** Paso actual (1-based) */
@@ -27,6 +41,12 @@ interface StepWrapperProps {
   title: string
   /** Subtítulo / instrucción breve */
   subtitle?: string
+  /**
+   * Nombres de todos los pasos para mostrar bajo la barra.
+   * Si no se entrega y totalSteps coincide con el flujo de reporte (5),
+   * se usa PASOS_REPORTE. En otro caso no se muestran nombres.
+   */
+  stepNames?: readonly PasoInfo[]
   children: React.ReactNode
 }
 
@@ -36,15 +56,19 @@ export function StepWrapper({
   stepLabel,
   title,
   subtitle,
+  stepNames,
   children,
 }: StepWrapperProps) {
+  const nombres =
+    stepNames ?? (totalSteps === PASOS_REPORTE.length ? PASOS_REPORTE : undefined)
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '24px 20px 80px' }}>
       <div style={{ maxWidth: 520, margin: '0 auto' }}>
 
         {/* Barra de progreso */}
         <div style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', gap: 5, marginBottom: 10 }}>
+          <div style={{ display: 'flex', gap: 5, marginBottom: nombres ? 6 : 10 }}>
             {Array.from({ length: totalSteps }).map((_, i) => (
               <div
                 key={i}
@@ -60,6 +84,47 @@ export function StepWrapper({
               />
             ))}
           </div>
+
+          {/* Nombres de los pasos */}
+          {nombres && (
+            <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
+              {Array.from({ length: totalSteps }).map((_, i) => {
+                const info = nombres[i]
+                const n = i + 1
+                const activo = n === step
+                const hecho = n < step
+                return (
+                  <div
+                    key={i}
+                    aria-current={activo ? 'step' : undefined}
+                    style={{ flex: 1, minWidth: 0 }}
+                  >
+                    <span
+                      style={{
+                        display: 'block',
+                        fontSize: 9.5,
+                        lineHeight: 1.25,
+                        fontWeight: activo ? 600 : 400,
+                        color: activo
+                          ? 'var(--accent)'
+                          : hecho
+                            ? 'var(--muted)'
+                            : 'var(--faint)',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {info?.nombre ?? ''}
+                    </span>
+                    {info?.opcional && (
+                      <span style={{ display: 'block', fontSize: 8.5, color: 'var(--faint)' }}>
+                        opcional
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {/* Eyebrow */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
