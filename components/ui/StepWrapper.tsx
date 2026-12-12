@@ -34,7 +34,7 @@ export const PASOS_REPORTE: readonly PasoInfo[] = [
   { nombre: 'Ubicación', titulo: 'Registra el lugar', etiquetaActual: 'Ubicación' },
   { nombre: 'Datos', titulo: 'Describe qué encontraste', etiquetaActual: 'Identificación' },
   { nombre: 'Lugar', titulo: 'Estado actual del lugar', etiquetaActual: 'Condición y Acceso' },
-  { nombre: 'Fuentes', opcional: true, etiquetaActual: 'Documentación' },
+  { nombre: 'Fuentes', etiquetaActual: 'Documentación' },
   { nombre: 'Fotos', etiquetaActual: 'Fotos y Videos' },
 ]
 
