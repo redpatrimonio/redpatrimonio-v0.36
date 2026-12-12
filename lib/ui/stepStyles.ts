@@ -66,7 +66,7 @@ export const required: CSSProperties = {
 const baseInput: CSSProperties = {
   width: '100%',
   padding: '10px 14px',
-  fontSize: 13,
+  fontSize: 16,
   color: 'var(--text)',
   background: 'var(--surface-2)',
   border: '1px solid var(--border-m)',
