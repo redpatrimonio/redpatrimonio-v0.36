@@ -35,6 +35,8 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
   const { user } = useAuth()
   const router = useRouter()
   const [archivos, setArchivos] = useState<ArchivoItem[]>([])
+  const [masInfo, setMasInfo] = useState(false)
+  const [avisoSinFotos, setAvisoSinFotos] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [progreso, setProgreso] = useState('')
@@ -48,6 +50,7 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
     if (files.length + fotos.length > 5) { setError('Máximo 5 fotos permitidas'); return }
     if (files.some(f => f.size > 10 * 1024 * 1024)) { setError('Algunas fotos superan los 10MB'); return }
     setError('')
+    setAvisoSinFotos(false)
     files.forEach(file => {
       const reader = new FileReader()
       reader.onloadend = () => {
@@ -75,8 +78,17 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
     setArchivos(prev => prev.filter((_, i) => i !== index))
   }
 
-  async function handleSubmit() {
+  function handleClickEnviar() {
+    if (fotos.length === 0 && !avisoSinFotos) {
+      setAvisoSinFotos(true)
+      return
+    }
+    enviarReporte()
+  }
+
+  async function enviarReporte() {
     if (!user) { setError('No estás autenticado'); return }
+    setAvisoSinFotos(false)
     setLoading(true)
     setError('')
 
@@ -94,26 +106,29 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
           comuna: reporteData.comuna,
           nombre_sitio: reporteData.nombre,
           nombre_reporte: reporteData.nombre || 'Sin nombre',
-          categoria_sitio: reporteData.clasificacionCMN ?? null,
-          categoria_general: reporteData.categoria ?? null,
-          tipologia_especifica: reporteData.tipologia ?? ['No determinado'],
-          cultura_asociada: reporteData.cultura ?? null,
-          periodo_cronologico: reporteData.periodo ?? null,
-          cronologia_general: reporteData.periodo ?? null,
-          estado_conservacion: reporteData.estadoconservacion ?? null,
-          condicion_emplazamiento: reporteData.condicionEmplazamiento ?? null,
-          descripcion_ubicacion: reporteData.descripcion ?? null,
-          tipo_propiedad: reporteData.tipoPropiedad ?? null,
-          nivel_acceso: reporteData.nivelacceso ?? 'Resguardado',
-          uso_suelo_actual: reporteData.usoSuelo ?? null,
-          uso_suelo_otro: reporteData.usoSueloOtro ?? null,
-          amenazas: reporteData.amenazas ?? null,
+          descripcion_breve: reporteData.descripcionBreve || null,
+          categoria_sitio: reporteData.clasificacionCMN || 'Hallazgo Aislado',
+          categoria_general: reporteData.categoria || null,
+          tipologia_especifica: reporteData.tipologia?.length ? reporteData.tipologia : ['No determinado'],
+          cultura_asociada: reporteData.cultura || null,
+          periodo_cronologico: reporteData.periodo || null,
+          cronologia_general: reporteData.periodo || null,
+          estado_conservacion: reporteData.estadoconservacion || null,
+          condicion_emplazamiento: reporteData.condicionEmplazamiento || null,
+          descripcion_ubicacion: reporteData.descripcion || null,
+          tipo_propiedad: reporteData.tipoPropiedad || null,
+          nivel_acceso: reporteData.nivelacceso || null,
+          codigo_accesibilidad: 'B',
+          uso_suelo_actual: reporteData.usoSuelo || null,
+          uso_suelo_otro: reporteData.usoSueloOtro || null,
+          amenazas: reporteData.amenazas || null,
           contacto_propietario_posible: reporteData.contactoPropietarioPosible ?? null,
-          contacto_propietario_info: reporteData.contactoPropietarioInfo ?? null,
-          telefono_usuario_contacto: reporteData.telefonoUsuarioContacto ?? null,
+          contacto_propietario_info: reporteData.contactoPropietarioInfo || null,
+          autoriza_contacto: reporteData.autorizaContacto ?? null,
+          telefono_usuario_contacto: reporteData.telefonoUsuarioContacto || null,
           recinto_privado: reporteData.recintoprivado ?? false,
-          tipo_riesgo_principal: reporteData.tiporiesgo ?? null,
-          nivel_proteccion: reporteData.nivelproteccion ?? null,
+          tipo_riesgo_principal: reporteData.tiporiesgo || null,
+          nivel_proteccion: reporteData.nivelproteccion || null,
           estado_validacion: 'rojo',
         })
         .select()
@@ -208,15 +223,17 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
     <StepWrapper
       step={5}
       totalSteps={5}
-      stepLabel="Fotos y Videos"
+      stepLabel="Fotos"
       title="Evidencia visual"
-      subtitle="Agrega fotos o videos del sitio. Todo es opcional."
+      subtitle="Agrega fotos del hallazgo para ayudar a identificarlo. También puedes enviar sin fotos."
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
         {/* ─ Fotos ─ */}
         <div>
-          <p style={{ ...S.fieldLabel, marginBottom: 10 }}>Fotos <span style={S.fieldHint as React.CSSProperties}>(máx. 5 · 10MB c/u)</span></p>
+          <p style={{ ...S.fieldLabel, marginBottom: 10 }}>
+            Fotos <span style={S.fieldHint as React.CSSProperties}>(máx. 5 · 10MB c/u)</span>
+          </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {archivos.map((item, globalIndex) => {
               if (item.tipo !== 'foto') return null
@@ -252,43 +269,72 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
           )}
         </div>
 
-        {/* ─ Videos ─ */}
+        {/* ─ Agregar más información: Videos ─ */}
         <div>
-          <p style={{ ...S.fieldLabel, marginBottom: 10 }}>Videos <span style={S.fieldHint as React.CSSProperties}>(máx. 3 · 50MB c/u)</span></p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {archivos.map((item, globalIndex) => {
-              if (item.tipo !== 'video') return null
-              return (
-                <div key={globalIndex} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10 }}>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <div style={{ width: 72, height: 72, background: 'var(--surface-2)', borderRadius: 8, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.5">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                      </svg>
+          <button
+            type="button"
+            onClick={() => setMasInfo((v) => !v)}
+            aria-expanded={masInfo}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              padding: '12px 14px',
+              border: '1.5px dashed var(--border-m)',
+              borderRadius: 10,
+              background: 'transparent',
+              color: 'var(--accent)',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <span>Agregar más información{videos.length > 0 ? ` (${videos.length} video${videos.length > 1 ? 's' : ''})` : ''}</span>
+            <span>{masInfo ? '▴' : '▾'}</span>
+          </button>
+
+          {masInfo && (
+            <div style={{ marginTop: 16 }}>
+              <p style={{ ...S.fieldLabel, marginBottom: 10 }}>
+                Videos <span style={S.fieldHint as React.CSSProperties}>(máx. 3 · 50MB c/u)</span>
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {archivos.map((item, globalIndex) => {
+                  if (item.tipo !== 'video') return null
+                  return (
+                    <div key={globalIndex} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10 }}>
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                        <div style={{ width: 72, height: 72, background: 'var(--surface-2)', borderRadius: 8, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.5">
+                            <polygon points="5 3 19 12 5 21 5 3" />
+                          </svg>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ ...S.fieldHint, marginBottom: 4 }}>{item.file.name}</p>
+                          <textarea value={item.descripcion} onChange={(e) => updateDescripcion(globalIndex, e.target.value)}
+                            placeholder="Descripción del video (opcional)" rows={2}
+                            style={{ ...S.textarea, fontSize: 12, minHeight: 54,
+                              ...(focusField === `v${globalIndex}` ? S.inputFocus : S.inputBlur) }}
+                            onFocus={() => setFocusField(`v${globalIndex}`)} onBlur={() => setFocusField(null)} />
+                        </div>
+                        <button onClick={() => removeArchivo(globalIndex)} style={S.btnRemove} type="button">✕</button>
+                      </div>
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ ...S.fieldHint, marginBottom: 4 }}>{item.file.name}</p>
-                      <textarea value={item.descripcion} onChange={(e) => updateDescripcion(globalIndex, e.target.value)}
-                        placeholder="Descripción del video (opcional)" rows={2}
-                        style={{ ...S.textarea, fontSize: 12, minHeight: 54,
-                          ...(focusField === `v${globalIndex}` ? S.inputFocus : S.inputBlur) }}
-                        onFocus={() => setFocusField(`v${globalIndex}`)} onBlur={() => setFocusField(null)} />
-                    </div>
-                    <button onClick={() => removeArchivo(globalIndex)} style={S.btnRemove} type="button">✕</button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          {videos.length < 3 && (
-            <label style={{ ...S.dropZone, marginTop: videos.length > 0 ? 8 : 0, cursor: 'pointer' }}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.5">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-              <p style={{ ...S.fieldHint, marginTop: 6 }}>Click para agregar videos</p>
-              <p style={S.fieldHint}>MP4, MOV (máx. 50MB)</p>
-              <input type="file" accept="video/*" multiple onChange={handleVideoSelect} style={{ display: 'none' }} />
-            </label>
+                  )
+                })}
+              </div>
+              {videos.length < 3 && (
+                <label style={{ ...S.dropZone, marginTop: videos.length > 0 ? 8 : 0, cursor: 'pointer' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.5">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                  <p style={{ ...S.fieldHint, marginTop: 6 }}>Click para agregar videos</p>
+                  <p style={S.fieldHint}>MP4, MOV (máx. 50MB)</p>
+                  <input type="file" accept="video/*" multiple onChange={handleVideoSelect} style={{ display: 'none' }} />
+                </label>
+              )}
+            </div>
           )}
         </div>
 
@@ -303,22 +349,38 @@ export function StepFotos({ reporteData, multimediaData, onBack }: StepFotosProp
           </div>
         )}
 
-        <div style={S.infoBox}>
-          Puedes enviar sin archivos y agregar más contenido desde tu perfil.
-        </div>
+        {/* Aviso no bloqueante al enviar sin fotos */}
+        {avisoSinFotos && (
+          <div style={{ ...S.infoBox, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>Estás enviando el reporte sin fotos.</p>
+            <p style={{ margin: 0 }}>
+              Una foto ayuda mucho al equipo revisor a validar el hallazgo, pero también puedes enviarlo así y sumar fotos después desde tu perfil.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <StepButton onClick={() => setAvisoSinFotos(false)} variant="secondary" disabled={loading}>
+                Agregar fotos
+              </StepButton>
+              <StepButton onClick={enviarReporte} loading={loading} loadingText={progreso || 'Enviando...'}>
+                Enviar igual
+              </StepButton>
+            </div>
+          </div>
+        )}
 
         {error && <div style={S.errorBox}>{error}</div>}
 
-        <div style={{ display: 'flex', gap: 10 }}>
-          <StepButton onClick={onBack} variant="secondary" disabled={loading}>Atrás</StepButton>
-          <StepButton
-            onClick={handleSubmit}
-            loading={loading}
-            loadingText={progreso || 'Enviando...'}
-          >
-            Enviar Reporte
-          </StepButton>
-        </div>
+        {!avisoSinFotos && (
+          <div style={{ display: 'flex', gap: 10 }}>
+            <StepButton onClick={onBack} variant="secondary" disabled={loading}>Atrás</StepButton>
+            <StepButton
+              onClick={handleClickEnviar}
+              loading={loading}
+              loadingText={progreso || 'Enviando...'}
+            >
+              Enviar Reporte
+            </StepButton>
+          </div>
+        )}
 
       </div>
     </StepWrapper>

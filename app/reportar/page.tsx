@@ -28,7 +28,7 @@ export default function ReportarPage() {
     condicionEmplazamiento: '',
     descripcion: '',
     tipoPropiedad: '',
-    nivelacceso: 'Resguardado',
+    nivelacceso: '',
   })
   const [multimediaData, setMultimediaData] = useState<MultimediaData>({
     publicaciones: [],
@@ -68,10 +68,10 @@ export default function ReportarPage() {
   }
 
   function handleStepEstado(data: {
-    estadoconservacion: string; condicionEmplazamiento: string; descripcion: string
-    tipoPropiedad: string; nivelacceso: string; usoSuelo?: string; usoSueloOtro?: string
-    amenazas?: string; contactoPropietarioPosible?: boolean
-    contactoPropietarioInfo?: string; telefonoUsuarioContacto?: string
+    tipoPropiedad: string; contactoPropietarioPosible: boolean; contactoPropietarioInfo?: string
+    autorizaContacto: boolean; telefonoUsuarioContacto?: string; descripcion?: string
+    nivelacceso?: string; estadoconservacion?: string; condicionEmplazamiento?: string
+    usoSuelo?: string; usoSueloOtro?: string; amenazas?: string
   }) {
     setReporteData({ ...reporteData, ...data })
     setStep(4)
