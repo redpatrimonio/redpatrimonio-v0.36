@@ -1,0 +1,163 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '@/components/auth/AuthProvider'
+import { createClient } from '@/lib/supabase/client'
+import { calcularPermisos, prepararCambios, validarReporte } from '@/lib/sitio-editor/reglas'
+import type { Permisos, ReporteEditable } from '@/lib/sitio-editor/reglas'
+
+const supabase = createClient()
+
+/**
+ * Carga un reporte, lleva el formulario en memoria (compartido entre pestañas),
+ * detecta cambios sin guardar y guarda con el aviso de último avance.
+ */
+export function useSitioEditor(idReporte: string) {
+  const { user, usuario, loading: authLoading } = useAuth()
+
+  const idUsuario = usuario?.id_usuario ?? user?.id ?? null
+  const rol = usuario?.rol ?? 'publico'
+
+  const [reporte, setReporte] = useState<ReporteEditable | null>(null)
+  const [form, setForm] = useState<Partial<ReporteEditable>>({})
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const [exito, setExito] = useState('')
+
+  const cargar = useCallback(
+    async (silencioso = false) => {
+      if (!idReporte) return
+      if (!silencioso) setCargando(true)
+      try {
+        const { data, error: errorCarga } = await supabase
+          .from('reportes_nuevos')
+          .select('*')
+          .eq('id_reporte', idReporte)
+          .maybeSingle()
+
+        if (errorCarga) throw errorCarga
+        if (!data) {
+          setReporte(null)
+          setError('Reporte no encontrado o no tienes permisos')
+          return
+        }
+        setReporte(data as ReporteEditable)
+        setForm(data as ReporteEditable)
+        setError('')
+      } catch (err) {
+        console.error('Error cargando reporte:', err)
+        setReporte(null)
+        setError('No se pudo cargar el reporte')
+      } finally {
+        setCargando(false)
+      }
+    },
+    [idReporte]
+  )
+
+  useEffect(() => {
+    if (!authLoading && idUsuario) cargar()
+    if (!authLoading && !idUsuario) setCargando(false)
+  }, [authLoading, idUsuario, cargar])
+
+  const permisos: Permisos | null = useMemo(() => {
+    if (!reporte) return null
+    return calcularPermisos(reporte, idUsuario ? { id: idUsuario, rol } : null)
+  }, [reporte, idUsuario, rol])
+
+  const hayCambios = useMemo(() => {
+    if (!reporte || !permisos || !permisos.puedeEditar) return false
+    return (
+      JSON.stringify(prepararCambios(form, permisos)) !==
+      JSON.stringify(prepararCambios(reporte, permisos))
+    )
+  }, [form, reporte, permisos])
+
+  // Aviso del navegador si se intenta salir con cambios sin guardar
+  useEffect(() => {
+    if (!hayCambios) return
+    const avisar = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [hayCambios])
+
+  function setCampo<K extends keyof ReporteEditable>(campo: K, valor: ReporteEditable[K]) {
+    setForm((prev) => ({ ...prev, [campo]: valor }))
+    setExito('')
+  }
+
+  function descartar() {
+    if (reporte) setForm(reporte)
+    setError('')
+    setExito('')
+  }
+
+  async function guardar(): Promise<boolean> {
+    if (!reporte || !permisos || !permisos.puedeEditar || !idUsuario) return false
+
+    const mensaje = validarReporte(form, permisos)
+    if (mensaje) {
+      setError(mensaje)
+      return false
+    }
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+
+    try {
+      const esRevisor = permisos.modo === 'revisor'
+      const cambios = prepararCambios(form, permisos)
+
+      const { data, error: errorGuardado } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...cambios,
+          ultimo_editor_id: idUsuario,
+          ultimo_editor_nombre: usuario?.nombre_completo ?? user?.email ?? null,
+          ultimo_editor_rol: esRevisor ? rol : 'reportante',
+          timestamp_ultima_edicion: new Date().toISOString(),
+          // Cuando un revisor guarda su primer avance, el reporte queda "tomado"
+          ...(esRevisor ? { editable_por_reportante: false } : {}),
+        })
+        .eq('id_reporte', reporte.id_reporte)
+        .select('id_reporte')
+
+      if (errorGuardado) throw errorGuardado
+      if (!data || data.length === 0) {
+        setError('No se pudieron guardar los cambios (sin permisos para este reporte)')
+        return false
+      }
+
+      await cargar(true)
+      setExito('Cambios guardados')
+      setTimeout(() => setExito(''), 3500)
+      return true
+    } catch (err) {
+      console.error('Error guardando reporte:', err)
+      setError('Error al guardar los cambios')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return {
+    reporte,
+    form,
+    permisos,
+    cargando: cargando || authLoading,
+    guardando,
+    error,
+    exito,
+    hayCambios,
+    setCampo,
+    descartar,
+    guardar,
+    recargar: cargar,
+  }
+}
