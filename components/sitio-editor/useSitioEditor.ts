@@ -8,9 +8,16 @@ import type { Permisos, ReporteEditable } from '@/lib/sitio-editor/reglas'
 
 const supabase = createClient()
 
+export type AccionHistorial =
+  | 'devolver_reportante'
+  | 'devolver_interna'
+  | 'pasar_amarillo'
+  | 'publicar'
+
 /**
  * Carga un reporte, lleva el formulario en memoria (compartido entre pestañas),
- * detecta cambios sin guardar y guarda con el aviso de último avance.
+ * detecta cambios sin guardar, guarda con aviso de último avance y gestiona
+ * transiciones de estado con registro en reportes_historial.
  */
 export function useSitioEditor(idReporte: string) {
   const { user, usuario, loading: authLoading } = useAuth()
@@ -96,6 +103,35 @@ export function useSitioEditor(idReporte: string) {
     setExito('')
   }
 
+  function metaEdicion(esRevisor: boolean) {
+    return {
+      ultimo_editor_id: idUsuario,
+      ultimo_editor_nombre: usuario?.nombre_completo ?? user?.email ?? null,
+      ultimo_editor_rol: esRevisor ? rol : 'reportante',
+      timestamp_ultima_edicion: new Date().toISOString(),
+    }
+  }
+
+  async function registrarHistorial(
+    accion: AccionHistorial,
+    estadoDesde: string,
+    estadoHasta: string,
+    motivo?: string
+  ) {
+    if (!reporte || !idUsuario) return
+    const { error: histErr } = await supabase.from('reportes_historial').insert({
+      id_reporte: reporte.id_reporte,
+      accion,
+      estado_desde: estadoDesde,
+      estado_hasta: estadoHasta,
+      motivo: motivo?.trim() || null,
+      id_usuario: idUsuario,
+    })
+    if (histErr) {
+      console.error('Error registrando historial:', histErr)
+    }
+  }
+
   async function guardar(): Promise<boolean> {
     if (!reporte || !permisos || !permisos.puedeEditar || !idUsuario) return false
 
@@ -117,10 +153,7 @@ export function useSitioEditor(idReporte: string) {
         .from('reportes_nuevos')
         .update({
           ...cambios,
-          ultimo_editor_id: idUsuario,
-          ultimo_editor_nombre: usuario?.nombre_completo ?? user?.email ?? null,
-          ultimo_editor_rol: esRevisor ? rol : 'reportante',
-          timestamp_ultima_edicion: new Date().toISOString(),
+          ...metaEdicion(esRevisor),
           // Cuando un revisor guarda su primer avance, el reporte queda "tomado"
           ...(esRevisor ? { editable_por_reportante: false } : {}),
         })
@@ -146,6 +179,108 @@ export function useSitioEditor(idReporte: string) {
     }
   }
 
+  async function pasarAAmarillo(notasRevision?: string): Promise<boolean> {
+    if (!reporte || !permisos || permisos.modo !== 'revisor' || !idUsuario) return false
+    const mensaje = validarReporte(form, permisos)
+    if (mensaje) {
+      setError(mensaje)
+      return false
+    }
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+    try {
+      const cambios = prepararCambios(form, permisos)
+      const { error: upErr } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...cambios,
+          ...metaEdicion(true),
+          estado_validacion: 'amarillo',
+          editable_por_reportante: false,
+          id_usuario_reviso: idUsuario,
+          timestamp_revision: new Date().toISOString(),
+          ...(notasRevision !== undefined ? { notas_revision: notasRevision.trim() || null } : {}),
+        })
+        .eq('id_reporte', reporte.id_reporte)
+
+      if (upErr) throw upErr
+      await registrarHistorial('pasar_amarillo', reporte.estado_validacion, 'amarillo', notasRevision)
+      await cargar(true)
+      setExito('Reporte pasado a Amarillo (listo para publicación)')
+      return true
+    } catch (err) {
+      console.error('Error pasando a amarillo:', err)
+      setError('Error al pasar el reporte a Amarillo')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function devolverAReportante(motivo: string, notasRevision?: string): Promise<boolean> {
+    if (!reporte || !permisos || permisos.modo !== 'revisor' || !idUsuario) return false
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+    try {
+      const { error: upErr } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...metaEdicion(true),
+          estado_validacion: 'rojo',
+          editable_por_reportante: true,
+          ...(notasRevision !== undefined ? { notas_revision: notasRevision.trim() || null } : {}),
+        })
+        .eq('id_reporte', reporte.id_reporte)
+
+      if (upErr) throw upErr
+      await registrarHistorial('devolver_reportante', reporte.estado_validacion, 'rojo', motivo)
+      await cargar(true)
+      setExito('Reporte devuelto al reportante para completar')
+      return true
+    } catch (err) {
+      console.error('Error devolviendo al reportante:', err)
+      setError('Error al devolver el reporte al reportante')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function devolverInterna(motivo: string, notasRevision?: string): Promise<boolean> {
+    if (!reporte || !permisos || permisos.modo !== 'revisor' || !idUsuario) return false
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+    try {
+      const { error: upErr } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...metaEdicion(true),
+          estado_validacion: 'rojo',
+          editable_por_reportante: false,
+          ...(notasRevision !== undefined ? { notas_revision: notasRevision.trim() || null } : {}),
+        })
+        .eq('id_reporte', reporte.id_reporte)
+
+      if (upErr) throw upErr
+      await registrarHistorial('devolver_interna', reporte.estado_validacion, 'rojo', motivo)
+      await cargar(true)
+      setExito('Reporte devuelto a Rojo (revisión interna)')
+      return true
+    } catch (err) {
+      console.error('Error en devolución interna:', err)
+      setError('Error al devolver el reporte a Rojo')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   return {
     reporte,
     form,
@@ -158,6 +293,9 @@ export function useSitioEditor(idReporte: string) {
     setCampo,
     descartar,
     guardar,
+    pasarAAmarillo,
+    devolverAReportante,
+    devolverInterna,
     recargar: cargar,
   }
 }
