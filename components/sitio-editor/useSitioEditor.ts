@@ -5,6 +5,7 @@ import { useAuth } from '@/components/auth/AuthProvider'
 import { createClient } from '@/lib/supabase/client'
 import { calcularPermisos, prepararCambios, validarReporte } from '@/lib/sitio-editor/reglas'
 import type { Permisos, ReporteEditable } from '@/lib/sitio-editor/reglas'
+import { calcularCodigoAccesibilidad } from '@/lib/utils/accesibilidad'
 
 const supabase = createClient()
 
@@ -281,10 +282,109 @@ export function useSitioEditor(idReporte: string) {
     }
   }
 
+  async function publicar(
+    origenAcceso: 'publico' | 'privado',
+    nivelAccesibilidad: 'abierto' | 'controlado' | 'protegido' | 'restringido'
+  ): Promise<boolean> {
+    if (!reporte || !permisos || !idUsuario || !['partner', 'founder'].includes(rol)) return false
+
+    if (!form.nombre_reporte?.trim() || !form.region || !form.categoria_general) {
+      setError('Faltan campos obligatorios para publicar: Título, Región y Categoría')
+      return false
+    }
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+    try {
+      const cambios = prepararCambios(form, permisos)
+      const codigo = calcularCodigoAccesibilidad(origenAcceso, nivelAccesibilidad)
+
+      let imagenUrl = (reporte as ReporteEditable & { imagen_url?: string | null }).imagen_url ?? null
+      if (!imagenUrl) {
+        const { data: primeraFoto } = await supabase
+          .from('reportes_medios')
+          .select('url_publica')
+          .eq('id_reporte', reporte.id_reporte)
+          .or('tipo_medio.eq.foto,tipo_medio.is.null')
+          .order('prioridad_visualizacion', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (primeraFoto?.url_publica) imagenUrl = primeraFoto.url_publica
+      }
+
+      const { error: upErr } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...cambios,
+          ...metaEdicion(true),
+          estado_validacion: 'verde',
+          editable_por_reportante: false,
+          origen_acceso: origenAcceso,
+          nivel_accesibilidad: nivelAccesibilidad,
+          codigo_accesibilidad: codigo,
+          id_usuario_publico: idUsuario,
+          timestamp_publicacion: new Date().toISOString(),
+          imagen_url: imagenUrl,
+        })
+        .eq('id_reporte', reporte.id_reporte)
+
+      if (upErr) throw upErr
+      await registrarHistorial('publicar', reporte.estado_validacion, 'verde', `Código ${codigo}`)
+      await cargar(true)
+      setExito(`Reporte publicado → Verde (Código ${codigo})`)
+      return true
+    } catch (err) {
+      console.error('Error publicando reporte:', err)
+      setError('Error al publicar el reporte')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function devolverDesdeVerde(
+    destino: 'amarillo' | 'rojo',
+    motivo: string
+  ): Promise<boolean> {
+    if (!reporte || !idUsuario || !['partner', 'founder'].includes(rol)) return false
+
+    setGuardando(true)
+    setError('')
+    setExito('')
+    try {
+      const { error: upErr } = await supabase
+        .from('reportes_nuevos')
+        .update({
+          ...metaEdicion(true),
+          estado_validacion: destino,
+          editable_por_reportante: false,
+        })
+        .eq('id_reporte', reporte.id_reporte)
+
+      if (upErr) throw upErr
+      await registrarHistorial('devolver_interna', 'verde', destino, motivo)
+      await cargar(true)
+      setExito(
+        destino === 'amarillo'
+          ? 'Reporte devuelto a Amarillo (salió del mapa público)'
+          : 'Reporte devuelto a Rojo (salió del mapa público)'
+      )
+      return true
+    } catch (err) {
+      console.error('Error devolviendo desde verde:', err)
+      setError('Error al devolver el reporte desde Verde')
+      return false
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   return {
     reporte,
     form,
     permisos,
+    rol,
     cargando: cargando || authLoading,
     guardando,
     error,
@@ -296,6 +396,8 @@ export function useSitioEditor(idReporte: string) {
     pasarAAmarillo,
     devolverAReportante,
     devolverInterna,
+    publicar,
+    devolverDesdeVerde,
     recargar: cargar,
   }
 }
