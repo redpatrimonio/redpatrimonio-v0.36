@@ -9,6 +9,7 @@ import { PestanaArchivos } from '@/components/sitio-editor/PestanaArchivos'
 import { AvisoEscritorio } from '@/components/sitio-editor/AvisoEscritorio'
 import { PanelVistaPrevia } from '@/components/sitio-editor/PanelVistaPrevia'
 import { BloqueRevision } from '@/components/sitio-editor/BloqueRevision'
+import { BloquePublicacion } from '@/components/sitio-editor/BloquePublicacion'
 import { ESTADO_UI, esRiesgo, textoUltimoAvance } from '@/lib/sitio-editor/reglas'
 import * as S from '@/lib/ui/stepStyles'
 
@@ -27,6 +28,7 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
     reporte,
     form,
     permisos,
+    rol,
     cargando,
     guardando,
     error,
@@ -38,6 +40,8 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
     pasarAAmarillo,
     devolverAReportante,
     devolverInterna,
+    publicar,
+    devolverDesdeVerde,
   } = useSitioEditor(idReporte)
 
   const [pestana, setPestana] = useState<Pestana>('datos')
@@ -108,6 +112,7 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
 
   const estado = ESTADO_UI[reporte.estado_validacion] ?? ESTADO_UI.rojo
   const avance = permisos.modo === 'revisor' ? textoUltimoAvance(reporte) : null
+  const esPublicador = rol === 'partner' || rol === 'founder'
   const creado = reporte.timestamp_creado
     ? new Date(reporte.timestamp_creado).toLocaleString('es-CL', {
         dateStyle: 'long',
@@ -309,6 +314,16 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
                 onPasarAAmarillo={pasarAAmarillo}
                 onDevolverAReportante={devolverAReportante}
                 onDevolverInterna={devolverInterna}
+              />
+            )}
+
+            {/* Bloque de accesibilidad y publicación (partner y founder) */}
+            {esPublicador && (
+              <BloquePublicacion
+                reporte={reporte}
+                guardando={guardando}
+                onPublicar={publicar}
+                onDevolverDesdeVerde={devolverDesdeVerde}
               />
             )}
           </div>
