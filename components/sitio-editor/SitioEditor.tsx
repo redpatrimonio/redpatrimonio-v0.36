@@ -7,6 +7,7 @@ import { useSitioEditor } from '@/components/sitio-editor/useSitioEditor'
 import { PestanaDatos } from '@/components/sitio-editor/PestanaDatos'
 import { PestanaArchivos } from '@/components/sitio-editor/PestanaArchivos'
 import { AvisoEscritorio } from '@/components/sitio-editor/AvisoEscritorio'
+import { PanelVistaPrevia } from '@/components/sitio-editor/PanelVistaPrevia'
 import { ESTADO_UI, esRiesgo, textoUltimoAvance } from '@/lib/sitio-editor/reglas'
 import * as S from '@/lib/ui/stepStyles'
 
@@ -36,10 +37,24 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
   } = useSitioEditor(idReporte)
 
   const [pestana, setPestana] = useState<Pestana>('datos')
+  const [verPrevia, setVerPrevia] = useState(false)
+  const [clavePrevia, setClavePrevia] = useState(0)
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login')
   }, [authLoading, user, router])
+
+  function cambiarPestana(nueva: Pestana) {
+    setPestana(nueva)
+    if (verPrevia) setClavePrevia((n) => n + 1)
+  }
+
+  function alternarPrevia() {
+    setVerPrevia((v) => {
+      if (!v) setClavePrevia((n) => n + 1)
+      return !v
+    })
+  }
 
   function volver() {
     if (hayCambios && !window.confirm('Tienes cambios sin guardar. ¿Salir igual?')) return
@@ -140,7 +155,7 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 pb-28" style={{ backgroundColor: 'var(--bg)' }}>
-      <div className="max-w-6xl mx-auto space-y-5">
+      <div className={`${verPrevia ? 'max-w-7xl' : 'max-w-6xl'} mx-auto space-y-5`}>
         {/* Encabezado */}
         <div
           className="rounded-xl p-5 sm:p-6 border flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -213,6 +228,22 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
               >
                 {estado.etiqueta}
               </span>
+              <button
+                type="button"
+                onClick={alternarPrevia}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  border: `1px solid ${verPrevia ? 'var(--accent)' : 'var(--border-m)'}`,
+                  background: verPrevia ? 'rgba(143,181,164,0.12)' : 'var(--surface-2)',
+                  color: verPrevia ? 'var(--accent)' : 'var(--text)',
+                }}
+              >
+                {verPrevia ? 'Ocultar vista previa' : 'Vista previa'}
+              </button>
             </div>
             {acciones}
           </div>
@@ -225,39 +256,57 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
         {error && <div style={S.errorBox}>{error}</div>}
         {exito && <div style={S.successBox}>{exito}</div>}
 
-        {/* Pestañas */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 4,
-            padding: 4,
-            borderRadius: 12,
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <button type="button" onClick={() => setPestana('datos')} style={estiloPestana(pestana === 'datos')}>
-            Datos del sitio
-          </button>
-          <button
-            type="button"
-            onClick={() => setPestana('archivos')}
-            style={estiloPestana(pestana === 'archivos')}
-          >
-            Archivos
-          </button>
+        {/* Contenido principal + vista previa desplegable */}
+        <div className="flex items-start gap-6">
+          <div className="flex-1 min-w-0 space-y-5">
+            {/* Pestañas */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 4,
+                padding: 4,
+                borderRadius: 12,
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => cambiarPestana('datos')}
+                style={estiloPestana(pestana === 'datos')}
+              >
+                Datos del sitio
+              </button>
+              <button
+                type="button"
+                onClick={() => cambiarPestana('archivos')}
+                style={estiloPestana(pestana === 'archivos')}
+              >
+                Archivos
+              </button>
+            </div>
+
+            {pestana === 'datos' ? (
+              <PestanaDatos form={form} setCampo={setCampo} permisos={permisos} />
+            ) : (
+              <PestanaArchivos idReporte={reporte.id_reporte} permisos={permisos} />
+            )}
+
+            {/* Acciones al final de la página */}
+            {acciones && pestana === 'datos' && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{acciones}</div>
+            )}
+          </div>
+
+          {verPrevia && (
+            <PanelVistaPrevia
+              idReporte={reporte.id_reporte}
+              form={form}
+              claveRefresco={clavePrevia}
+              alCerrar={() => setVerPrevia(false)}
+            />
+          )}
         </div>
-
-        {pestana === 'datos' ? (
-          <PestanaDatos form={form} setCampo={setCampo} permisos={permisos} />
-        ) : (
-          <PestanaArchivos idReporte={reporte.id_reporte} permisos={permisos} />
-        )}
-
-        {/* Acciones al final de la página */}
-        {acciones && pestana === 'datos' && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{acciones}</div>
-        )}
       </div>
     </div>
   )
