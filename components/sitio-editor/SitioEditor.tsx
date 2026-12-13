@@ -6,6 +6,7 @@ import { useAuth } from '@/components/auth/AuthProvider'
 import { createClient } from '@/lib/supabase/client'
 import { useSitioEditor } from '@/components/sitio-editor/useSitioEditor'
 import { PestanaDatos } from '@/components/sitio-editor/PestanaDatos'
+import { AvisoEscritorio } from '@/components/sitio-editor/AvisoEscritorio'
 import { ESTADO_UI, esRiesgo, textoUltimoAvance } from '@/lib/sitio-editor/reglas'
 import * as S from '@/lib/ui/stepStyles'
 
@@ -381,6 +382,8 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
             {acciones}
           </div>
         </div>
+
+        <AvisoEscritorio />
 
         {/* Mensajes */}
         {permisos.motivoBloqueo && <div style={S.infoBox}>{permisos.motivoBloqueo}</div>}
