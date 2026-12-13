@@ -8,6 +8,7 @@ import { PestanaDatos } from '@/components/sitio-editor/PestanaDatos'
 import { PestanaArchivos } from '@/components/sitio-editor/PestanaArchivos'
 import { AvisoEscritorio } from '@/components/sitio-editor/AvisoEscritorio'
 import { PanelVistaPrevia } from '@/components/sitio-editor/PanelVistaPrevia'
+import { BloqueRevision } from '@/components/sitio-editor/BloqueRevision'
 import { ESTADO_UI, esRiesgo, textoUltimoAvance } from '@/lib/sitio-editor/reglas'
 import * as S from '@/lib/ui/stepStyles'
 
@@ -34,6 +35,9 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
     setCampo,
     descartar,
     guardar,
+    pasarAAmarillo,
+    devolverAReportante,
+    devolverInterna,
   } = useSitioEditor(idReporte)
 
   const [pestana, setPestana] = useState<Pestana>('datos')
@@ -295,6 +299,17 @@ export function SitioEditor({ idReporte, rutaVolver, etiquetaVolver }: SitioEdit
             {/* Acciones al final de la página */}
             {acciones && pestana === 'datos' && (
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{acciones}</div>
+            )}
+
+            {/* Bloque de revisión (solo revisores) */}
+            {permisos.modo === 'revisor' && (
+              <BloqueRevision
+                reporte={reporte}
+                guardando={guardando}
+                onPasarAAmarillo={pasarAAmarillo}
+                onDevolverAReportante={devolverAReportante}
+                onDevolverInterna={devolverInterna}
+              />
             )}
           </div>
 
